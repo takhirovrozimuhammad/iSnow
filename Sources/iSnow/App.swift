@@ -12,7 +12,7 @@ struct ISnowApp: App {
         MenuBarExtra {
             MenuContent(settings: settings, state: state, delegate: delegate)
         } label: {
-            Image(nsImage: ISnowBrand.image(size: 18, template: true))
+            Image(nsImage: ISnowBrand.image(size: 18))
                 .opacity(settings.paused || state.hidden ? 0.45 : 1)
         }
         .menuBarExtraStyle(.menu)

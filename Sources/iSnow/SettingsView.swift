@@ -60,7 +60,11 @@ struct SettingsView: View {
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
-                Image(nsImage: ISnowBrand.image(size: 52)).resizable().frame(width: 48, height: 48)
+                Image(nsImage: ISnowBrand.image(size: 52))
+                    .resizable()
+                    .interpolation(.high)
+                    .frame(width: 48, height: 48)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
                     Text("iSnow").font(.system(size: 25, weight: .semibold, design: .rounded))
                     Text("WINTER STUDIO").font(.system(size: 8, weight: .bold)).tracking(2.2)

@@ -4,7 +4,7 @@ import argparse
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageOps
 
 WIDTH, HEIGHT = 680, 400
 ICON_LOCATIONS = {"iSnow.app": (198, 197), "Applications": (482, 197)}
@@ -13,20 +13,42 @@ LABEL_WIDTHS = {"iSnow.app": 76, "Applications": 120}
 BACKGROUND = Path(__file__).resolve().parent.parent / "Resources/Installer.jpg"
 
 
+def frosted_label(width):
+    # Render each plate once at Retina scale, then downsample for the 1x background.
+    size = (width * 2, 42)
+    gradient = Image.linear_gradient("L").resize(size)
+    ice = ImageOps.colorize(gradient, "#effdff", "#94ccec")
+    surface = ImageDraw.Draw(ice, "RGBA")
+
+    # Keep frost fractures near the edges, away from the native black text.
+    right = size[0] - 1
+    for points in [
+        [(0, 24), (15, 17), (29, 16), (40, 7)],
+        [(15, 17), (22, 6), (28, 2)],
+        [(7, 34), (21, 26), (30, 28)],
+        [(right, 16), (right - 15, 20), (right - 32, 33), (right - 50, 40)],
+        [(right - 15, 20), (right - 25, 11), (right - 39, 8)],
+        [(right - 10, 40), (right - 23, 35), (right - 32, 33)],
+    ]:
+        surface.line(points, fill=(255, 255, 255, 155), width=2)
+    mask = Image.new("L", size)
+    bounds = (0, 0, size[0] - 1, size[1] - 1)
+    ImageDraw.Draw(mask).rounded_rectangle(bounds, radius=20, fill=255)
+    surface.rounded_rectangle(bounds, radius=20, outline=(240, 252, 255, 220), width=2)
+    ice.putalpha(mask)
+    return ice
+
+
 def render_background(artwork, scale):
     backdrop = artwork.resize((WIDTH * scale, HEIGHT * scale), Image.Resampling.LANCZOS)
-    draw = ImageDraw.Draw(backdrop, "RGBA")
     for name, (x, y) in ICON_LOCATIONS.items():
         # Finder centers the native filename below its icon, including the label gap.
         label_y = y + ICON_SIZE // 2 + 17
-        half_width = LABEL_WIDTHS[name] // 2
-        bounds = (x - half_width, label_y - 11, x + half_width, label_y + 8)
-        shadow = (bounds[0], bounds[1] + 1, bounds[2], bounds[3] + 1)
-        draw.rounded_rectangle(tuple(value * scale for value in shadow), radius=9 * scale,
-                               fill=(0, 8, 25, 115))
-        draw.rounded_rectangle(tuple(value * scale for value in bounds), radius=9 * scale,
-                               fill=(207, 232, 250, 245), outline=(250, 255, 255, 185),
-                               width=scale)
+        width = LABEL_WIDTHS[name]
+        plate = frosted_label(width)
+        if scale == 1:
+            plate = plate.resize((width, 21), Image.Resampling.LANCZOS)
+        backdrop.paste(plate, ((x - width // 2) * scale, (label_y - 10) * scale), plate)
     return backdrop
 
 
