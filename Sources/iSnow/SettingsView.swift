@@ -16,6 +16,7 @@ private extension View {
         #if compiler(>=6.2)
         if #available(macOS 26, *) {
             glassEffect(.regular, in: shape)
+                .overlay { glassEdge(shape) }
         } else {
             winterMaterial(shape)
         }
@@ -26,12 +27,14 @@ private extension View {
 
     private func winterMaterial(_ shape: RoundedRectangle) -> some View {
         background(.regularMaterial, in: shape)
-            .overlay {
-                shape.strokeBorder(
-                    LinearGradient(colors: [.white.opacity(0.20), .white.opacity(0.035)],
-                                   startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
-                    .allowsHitTesting(false)
-            }
+            .overlay { glassEdge(shape) }
+    }
+
+    private func glassEdge(_ shape: RoundedRectangle) -> some View {
+        shape.strokeBorder(
+            LinearGradient(colors: [.white.opacity(0.18), .white.opacity(0.035)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
+            .allowsHitTesting(false)
     }
 }
 
@@ -107,7 +110,9 @@ struct SettingsView: View {
                     .interpolation(.high)
                     .frame(width: 44, height: 44)
                     .accessibilityHidden(true)
-                Text("iSnow").font(.system(size: 26, weight: .semibold, design: .rounded))
+                Text("iSnow")
+                    .font(.system(size: 26, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.white)
             }
             .padding(.bottom, 17)
             ForEach(titles.indices, id: \.self) { index in
@@ -119,7 +124,7 @@ struct SettingsView: View {
             }
                 .buttonStyle(.plain)
                 .font(.callout)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.white.opacity(0.72))
                 .padding(.horizontal, 10)
                 .padding(.vertical, 8)
         }
@@ -139,9 +144,9 @@ struct SettingsView: View {
             } icon: {
                 Image(systemName: icons[index])
                     .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(selected ? WinterStyle.ice : .secondary)
+                    .foregroundStyle(selected ? WinterStyle.ice : Color.white.opacity(0.68))
             }
-            .foregroundStyle(selected ? .primary : .secondary)
+            .foregroundStyle(Color.white.opacity(selected ? 1 : 0.74))
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 11)
             .padding(.vertical, 12)
@@ -163,10 +168,11 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text(titles[tab])
                     .font(.system(size: 31, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.white)
                     .accessibilityAddTraits(.isHeader)
                 Text(descriptions[tab])
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.white.opacity(0.75))
                 HStack(spacing: 8) {
                     Image(systemName: settings.paused ? "pause.fill" : "snowflake")
                     Text(settings.paused ? "Qor to‘xtatilgan" : "Qor yog‘moqda")
@@ -191,7 +197,10 @@ struct SettingsView: View {
             Image(systemName: "exclamationmark.triangle.fill")
                 .foregroundStyle(.yellow)
                 .accessibilityHidden(true)
-            Text(warning).font(.callout).fixedSize(horizontal: false, vertical: true)
+            Text(warning)
+                .font(.callout)
+                .foregroundStyle(.white)
+                .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
             if !settings.axTrusted {
                 Button("Ruxsat berish") { Tracker.openAccessibilitySettings() }
@@ -216,10 +225,14 @@ struct SettingsView: View {
 
     private var footer: some View {
         HStack(spacing: 20) {
-            Toggle("Qor", isOn: Binding(get: { !settings.paused }, set: { settings.paused = !$0 }))
-                .toggleStyle(.switch).fixedSize()
-            Toggle("Ish rejimi", isOn: $settings.config.workMode)
-                .toggleStyle(.switch).fixedSize()
+            Toggle(isOn: Binding(get: { !settings.paused }, set: { settings.paused = !$0 })) {
+                Text("Qor").foregroundStyle(.white)
+            }
+            .toggleStyle(.switch).fixedSize()
+            Toggle(isOn: $settings.config.workMode) {
+                Text("Ish rejimi").foregroundStyle(.white)
+            }
+            .toggleStyle(.switch).fixedSize()
             Spacer()
         }
         .font(.callout.weight(.medium))

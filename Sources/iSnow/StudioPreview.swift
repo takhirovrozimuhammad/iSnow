@@ -7,11 +7,13 @@ enum StudioPreview {
     static func run(directory: String, delegate: AppDelegate) {
         do { try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true) }
         catch { print(error); exit(1) }
-        let names = ["snowfall", "drifts", "workshop", "christmas", "work-energy"]
+        let names = ["snowfall", "drifts", "workshop", "christmas", "work-energy", "no-permission"]
         var pending = names.count
         for (tab, name) in names.enumerated() {
             let settings = Settings(preview: SimConfig())
-            let host = NSHostingView(rootView: SettingsView(settings: settings, delegate: delegate, tab: tab, activates: false)
+            if name == "no-permission" { settings.axTrusted = false }
+            let host = NSHostingView(rootView: SettingsView(settings: settings, delegate: delegate,
+                                                            tab: name == "no-permission" ? 1 : tab, activates: false)
                 .environment(\.controlActiveState, .key))
             host.frame = CGRect(x: 0, y: 0, width: 900, height: 760)
             host.appearance = NSAppearance(named: .darkAqua)
