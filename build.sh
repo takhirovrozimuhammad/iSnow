@@ -48,7 +48,7 @@ cp -R Resources/*.lproj "$APP/Contents/Resources/"
 cp LICENSE NOTICE.md "$APP/Contents/Resources/"
 
 # The icon is generated; regenerate it when scripts/make-icon.swift changed.
-if [[ ! -f build/AppIcon.icns || scripts/make-icon.swift -nt build/AppIcon.icns || Sources/iSnow/BrandMark.swift -nt build/AppIcon.icns ]]; then
+if [[ ! -f build/AppIcon.icns || ! -f build/iSnow-menu.svg || scripts/make-icon.swift -nt build/AppIcon.icns || Sources/iSnow/BrandMark.swift -nt build/AppIcon.icns ]]; then
   echo "Generating the app icon…"
   rm -rf build/AppIcon.iconset
   swiftc Sources/iSnow/BrandMark.swift scripts/make-icon.swift -o build/make-icon
@@ -56,7 +56,7 @@ if [[ ! -f build/AppIcon.icns || scripts/make-icon.swift -nt build/AppIcon.icns 
   iconutil -c icns build/AppIcon.iconset -o build/AppIcon.icns
   rm -rf build/AppIcon.iconset
 fi
-cp build/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+cp build/AppIcon.icns build/iSnow-menu.svg "$APP/Contents/Resources/"
 
 if (( SIGN )); then
   # Pick the certificate by its SHA-1 hash – names can be ambiguous (several certificates, same name).

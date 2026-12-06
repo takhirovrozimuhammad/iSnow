@@ -5,9 +5,34 @@ import SwiftUI
 private typealias R = SimConfig.Ranges
 private enum WinterStyle {
     static let ink = Color(red: 0.055, green: 0.068, blue: 0.13)
-    static let panel = Color(red: 0.085, green: 0.10, blue: 0.18)
-    static let accent = Color(red: 0.64, green: 0.65, blue: 1)
+    static let accent = Color(red: 0.44, green: 0.76, blue: 1)
     static let ice = Color(red: 0.68, green: 0.82, blue: 1)
+}
+
+private extension View {
+    @ViewBuilder
+    func winterGlass(radius: CGFloat) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius)
+        #if compiler(>=6.2)
+        if #available(macOS 26, *) {
+            glassEffect(.regular, in: shape)
+        } else {
+            winterMaterial(shape)
+        }
+        #else
+        winterMaterial(shape)
+        #endif
+    }
+
+    private func winterMaterial(_ shape: RoundedRectangle) -> some View {
+        background(.regularMaterial, in: shape)
+            .overlay {
+                shape.strokeBorder(
+                    LinearGradient(colors: [.white.opacity(0.20), .white.opacity(0.035)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
+                    .allowsHitTesting(false)
+            }
+    }
 }
 
 struct SettingsView: View {
@@ -31,21 +56,37 @@ struct SettingsView: View {
     }
 
     var body: some View {
-        HStack(spacing: 0) {
+        HStack(spacing: 16) {
             sidebar
-            VStack(spacing: 0) {
+            VStack(spacing: 12) {
                 header
+                if let warning = settings.surfaceWarning {
+                    permissionNotice(warning)
+                }
                 selectedTab
                     .scrollContentBackground(.hidden)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .id(tab)
+                    .clipShape(.rect(cornerRadius: 22))
+                    .background(.ultraThinMaterial, in: .rect(cornerRadius: 22))
                 footer
             }
-            .background(WinterStyle.ink)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .padding(16)
         .frame(minWidth: 860, minHeight: 660)
+        .background {
+            ZStack {
+                WinterStyle.ink
+                LinearGradient(colors: [Color(red: 0.16, green: 0.30, blue: 0.48),
+                                        WinterStyle.ink, Color(red: 0.11, green: 0.17, blue: 0.29)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
+                    .blur(radius: 24)
+            }
+            .ignoresSafeArea()
+            .accessibilityHidden(true)
+        }
         .tint(WinterStyle.accent)
-        .accentColor(WinterStyle.accent)
         .preferredColorScheme(.dark)
         .onAppear {
             settings.refreshLoginStatus()
@@ -54,83 +95,113 @@ struct SettingsView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             settings.refreshLoginStatus()
+            if settings === Settings.shared { delegate.refreshSurfacePermission() }
         }
     }
 
     private var sidebar: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 10) {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 9) {
                 Image(nsImage: ISnowBrand.image(size: 52))
                     .resizable()
                     .interpolation(.high)
-                    .frame(width: 48, height: 48)
+                    .frame(width: 44, height: 44)
                     .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("iSnow").font(.system(size: 25, weight: .semibold, design: .rounded))
-                    Text("WINTER STUDIO").font(.system(size: 8, weight: .bold)).tracking(2.2)
-                        .foregroundStyle(WinterStyle.ice.opacity(0.65))
-                }
+                Text("iSnow").font(.system(size: 26, weight: .semibold, design: .rounded))
             }
-            .padding(.top, 28).padding(.bottom, 32)
-            ForEach(0..<5, id: \.self) { index in
-                Button {
-                    withAnimation(.easeOut(duration: 0.16)) { tab = index }
-                } label: {
-                    HStack(spacing: 11) {
-                        Image(systemName: icons[index]).font(.system(size: 16)).frame(width: 21)
-                        Text(titles[index]).font(.system(size: 12, weight: tab == index ? .semibold : .medium))
-                        Spacer(minLength: 0)
-                        if tab == index { Circle().fill(WinterStyle.accent).frame(width: 5, height: 5) }
-                    }
-                    .foregroundStyle(tab == index ? Color.white : Color.white.opacity(0.57))
-                    .padding(.horizontal, 12).padding(.vertical, 14)
-                    .background(tab == index ? WinterStyle.accent.opacity(0.14) : .clear,
-                                in: RoundedRectangle(cornerRadius: 12))
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain).padding(.bottom, 5)
+            .padding(.bottom, 17)
+            ForEach(titles.indices, id: \.self) { index in
+                navigationItem(index)
             }
-            Spacer(minLength: 20)
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Text("⌥").font(.system(size: 20, weight: .medium, design: .rounded))
-                        .frame(width: 36, height: 32)
-                        .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
-                    Text("Qish qo‘lingizda").font(.system(size: 11, weight: .semibold))
-                }
-                Text("Option’ni bosib qorni yurgizing. Uchta sharni ustma-ust qo‘ying.")
-                    .font(.system(size: 11)).foregroundStyle(.white.opacity(0.48)).lineSpacing(3)
+            Spacer(minLength: 12)
+            Button { delegate.showLicenses() } label: {
+                Label("Litsenziyalar", systemImage: "doc.text")
             }
-            .padding(14).background(.white.opacity(0.035), in: RoundedRectangle(cornerRadius: 14))
-            Text("Ridzhan edition  /  2.0").font(.system(size: 10, weight: .medium))
-                .foregroundStyle(.white.opacity(0.3)).padding(.top, 20).padding(.bottom, 22)
+                .buttonStyle(.plain)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 8)
         }
-        .padding(.horizontal, 16)
-        .frame(width: 190)
-        .background(WinterStyle.panel)
-        .overlay(alignment: .trailing) { Rectangle().fill(.white.opacity(0.05)).frame(width: 1) }
+        .padding(14)
+        .frame(width: 208)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .winterGlass(radius: 25)
+    }
+
+    private func navigationItem(_ index: Int) -> some View {
+        let selected = tab == index
+        return Button {
+            withAnimation(.easeOut(duration: 0.18)) { tab = index }
+        } label: {
+            Label {
+                Text(titles[index]).font(.system(size: 13, weight: selected ? .semibold : .medium))
+            } icon: {
+                Image(systemName: icons[index])
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(selected ? WinterStyle.ice : .secondary)
+            }
+            .foregroundStyle(selected ? .primary : .secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 11)
+            .padding(.vertical, 12)
+            .background {
+                if selected {
+                    RoundedRectangle(cornerRadius: 14).fill(WinterStyle.accent.opacity(0.20))
+                }
+            }
+            .contentShape(.rect(cornerRadius: 14))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private var header: some View {
         ZStack(alignment: .leading) {
             WinterLandscape(paused: settings.paused)
-            VStack(alignment: .leading, spacing: 10) {
-                Text("SHOSHILMANG. QISHNI HIS QILING.")
-                    .font(.system(size: 9, weight: .bold)).tracking(2).foregroundStyle(WinterStyle.ice)
-                Text(titles[tab]).font(.system(size: 30, weight: .medium, design: .rounded))
-                Text(descriptions[tab]).font(.system(size: 12)).foregroundStyle(.white.opacity(0.62))
-                    .frame(maxWidth: 420, alignment: .leading)
-                HStack(spacing: 7) {
-                    Circle().fill(settings.paused ? .gray : WinterStyle.ice).frame(width: 5, height: 5)
+                .blur(radius: 3)
+            VStack(alignment: .leading, spacing: 8) {
+                Text(titles[tab])
+                    .font(.system(size: 31, weight: .semibold, design: .rounded))
+                    .accessibilityAddTraits(.isHeader)
+                Text(descriptions[tab])
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                HStack(spacing: 8) {
+                    Image(systemName: settings.paused ? "pause.fill" : "snowflake")
                     Text(settings.paused ? "Qor to‘xtatilgan" : "Qor yog‘moqda")
-                    Text("·").foregroundStyle(.white.opacity(0.25))
+                    Text("·")
                     Text(Temp.format(settings.config.temperature, fahrenheit: settings.config.fahrenheit))
                 }
-                .font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.55))
-            }.padding(28)
+                .font(.caption.weight(.medium))
+                .foregroundStyle(WinterStyle.ice)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(.black.opacity(0.22), in: .capsule)
+            }
+            .padding(22)
         }
-        .frame(height: 185).clipped()
-        .overlay(alignment: .bottom) { Rectangle().fill(.white.opacity(0.07)).frame(height: 1) }
+        .frame(height: 146)
+        .clipShape(.rect(cornerRadius: 24))
+        .winterGlass(radius: 24)
+    }
+
+    private func permissionNotice(_ warning: String) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(.yellow)
+                .accessibilityHidden(true)
+            Text(warning).font(.callout).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            if !settings.axTrusted {
+                Button("Ruxsat berish") { Tracker.openAccessibilitySettings() }
+                    .buttonStyle(.bordered)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .winterGlass(radius: 16)
+        .accessibilityElement(children: .contain)
     }
 
     @ViewBuilder private var selectedTab: some View {
@@ -144,19 +215,17 @@ struct SettingsView: View {
     }
 
     private var footer: some View {
-        HStack(spacing: 16) {
+        HStack(spacing: 20) {
             Toggle("Qor", isOn: Binding(get: { !settings.paused }, set: { settings.paused = !$0 }))
                 .toggleStyle(.switch).fixedSize()
-            Divider().frame(height: 20)
-            Toggle("Ish rejimi", isOn: $settings.config.workMode).toggleStyle(.switch).fixedSize()
+            Toggle("Ish rejimi", isOn: $settings.config.workMode)
+                .toggleStyle(.switch).fixedSize()
             Spacer()
-            Button("Litsenziyalar") { delegate.showLicenses() }
-                .buttonStyle(.plain).font(.system(size: 10)).foregroundStyle(.white.opacity(0.4))
         }
-        .font(.system(size: 11, weight: .medium))
-        .padding(.horizontal, 24).padding(.vertical, 16)
-        .background(.white.opacity(0.025))
-        .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.06)).frame(height: 1) }
+        .font(.callout.weight(.medium))
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .winterGlass(radius: 22)
     }
 }
 
@@ -357,14 +426,6 @@ private struct DriftTab: View {
                         .font(.callout).foregroundStyle(.secondary)
                 }
                 Toggle("Menyu paneliga", isOn: $settings.config.onMenuBar)
-                if !settings.axTrusted {
-                    HStack {
-                        Text("Dock va ikonlarni aniq joylash uchun Accessibility ruxsati kerak.")
-                            .font(.callout).foregroundStyle(.secondary)
-                        Spacer()
-                        Button("Ruxsat berish…") { Tracker.requestAccessibility() }
-                    }
-                }
             }
             Section("Qor qatlamlari") {
                 Toggle("Cheklanmasin — qor to‘planishda davom etsin", isOn: $settings.config.unlimitedDrifts)

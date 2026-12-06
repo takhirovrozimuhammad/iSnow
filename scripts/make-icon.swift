@@ -5,6 +5,7 @@ struct IconGenerator {
     static func main() throws {
         let out = CommandLine.arguments[1]
         let set = out + "/AppIcon.iconset"
+        try ISnowBrand.menuSVG().write(toFile: out + "/iSnow-menu.svg", atomically: true, encoding: .utf8)
         try FileManager.default.createDirectory(atPath: set, withIntermediateDirectories: true)
         for base in [16, 32, 128, 256, 512] {
             for scale in [1, 2] {

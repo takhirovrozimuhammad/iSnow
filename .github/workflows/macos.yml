@@ -7,7 +7,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -22,6 +22,7 @@ jobs:
           lipo -archs build/iSnow.app/Contents/MacOS/iSnow | grep 'x86_64'
           test -f build/iSnow.app/Contents/Resources/LICENSE
           test -f build/iSnow.app/Contents/Resources/NOTICE.md
+          xmllint --noout build/iSnow.app/Contents/Resources/iSnow-menu.svg
           build/iSnow.app/Contents/MacOS/iSnow --studio-preview build/previews > build/native-preview.log 2>&1 &
           PREVIEW_PID=$!
           for attempt in {1..40}; do
@@ -30,8 +31,9 @@ jobs:
           done
           if kill -0 "$PREVIEW_PID" 2>/dev/null; then kill "$PREVIEW_PID"; exit 1; fi
           wait "$PREVIEW_PID"
-          test -s build/previews/iSnow-workshop.png
-          test -s build/previews/iSnow-snowfall.png
+          for page in snowfall drifts workshop christmas work-energy; do
+            test -s "build/previews/iSnow-$page.png"
+          done
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'

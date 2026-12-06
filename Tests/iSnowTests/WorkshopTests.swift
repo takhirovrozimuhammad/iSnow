@@ -225,3 +225,24 @@ private func advance(_ w: SnowWorkshop, frames: Int = 120, surfaces: [CraftSurfa
     #expect(sim.workshop.balls.count == 1)
     #expect(!sim.workshop.balls[0].falling)
 }
+
+
+@Test @MainActor func revokedSurfacePermissionClearsCollectableSnow() {
+    let frame = CGRect(x: 0, y: 0, width: 1200, height: 800)
+    let sim = Simulation(screenFrame: frame, visibleFrame: frame, hostsSnowman: false)
+    var cfg = SimConfig()
+    cfg.paused = true
+    cfg.snowman = false
+    let dock = CGRect(x: 300, y: 0, width: 600, height: 50)
+    sim.sync(windows: [], occluders: [], dock: dock, icons: [], now: 0, cfg: cfg)
+    sim.prepareWorkshop()
+    sim.sync(windows: [], occluders: [], dock: dock, icons: [], now: 1,
+             cfg: cfg, allowAccumulation: false)
+    sim.prepareWorkshop()
+    for i in 0..<30 {
+        sim.step(dt: 1 / 60, now: 2 + Double(i) / 60,
+                 mouse: CGPoint(x: CGFloat(100 + i * 8), y: 15), craft: true)
+    }
+    sim.step(dt: 1 / 60, now: 3, craft: false)
+    #expect(sim.workshop.balls.isEmpty)
+}

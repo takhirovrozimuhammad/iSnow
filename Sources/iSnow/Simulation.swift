@@ -147,6 +147,7 @@ final class Simulation {
     private var wind: Float = 0
     private var meshTimer: Double = 0
     private var cfg = SimConfig()
+    private var allowsAccumulation = true
     private var fullscreen = false
     private var lastMouse: SIMD2<Float>?
     private var shovelAt: SIMD2<Float>?        // cursor position while the ⌥ shovel is active
@@ -188,13 +189,35 @@ final class Simulation {
     @discardableResult
     func sync(windows: [TrackedWindow], occluders: [CGRect], dock: CGRect?, icons: [CGRect],
               widgets: [TrackedWindow] = [], dockEstimated: Bool = false, dockAvoid: CGRect? = nil,
-              menuBars: [CGRect]? = nil, activeWindow: CGRect? = nil, now: Double, cfg: SimConfig) -> Bool {
+              menuBars: [CGRect]? = nil, activeWindow: CGRect? = nil, now: Double, cfg requested: SimConfig,
+              allowAccumulation: Bool = true) -> Bool {
+        var cfg = requested
+        let permissionChanged = allowsAccumulation != allowAccumulation
+        allowsAccumulation = allowAccumulation
+        if !allowAccumulation {
+            cfg.onWindows = false
+            cfg.onDock = false
+            cfg.onWidgets = false
+            cfg.onIcons = false
+            cfg.onMenuBar = false
+            cfg.windowFrost = false
+            cfg.frost = false
+            cfg.snowman = false
+            if permissionChanged {
+                piles.removeAll()
+                menuSnow = Array(repeating: 0, count: menuSnow.count)
+                menuIcicles.removeAll()
+                menuMeshValid = false
+                debris.removeAll()
+                snowballs.removeAll()
+            }
+        }
         let tintChanged = cfg.tint != self.cfg.tint
         let capsChanged = cfg.windowDepth != self.cfg.windowDepth || cfg.groundDepth != self.cfg.groundDepth
             || cfg.unlimitedDrifts != self.cfg.unlimitedDrifts
         self.cfg = cfg
         tint = (Float(cfg.tint[safe: 0] ?? 1), Float(cfg.tint[safe: 1] ?? 1), Float(cfg.tint[safe: 2] ?? 1))
-        var changed = tintChanged || capsChanged
+        var changed = permissionChanged || tintChanged || capsChanged
         let bounds = CGRect(origin: .zero, size: size)
         let wasFull = fullscreen
         // Full screen: a window covers the whole screen – or, on a Mac with a notch, everything below
@@ -338,7 +361,7 @@ final class Simulation {
         dockLocal = nil
         if let d = dock?.offsetBy(dx: -origin.x, dy: -origin.y), d.intersects(bounds), d.maxY > 6 {
             dockLocal = d
-            if cfg.onDock {
+            if cfg.onDock && !dockEstimated {
                 // Snow lies right on the Dock's top edge. Where a window sits above the Dock it stays a
                 // thin ledge, so it never covers the window (or the icons below).
                 let p = upsert(key: Self.dockKey, kind: .dock, rect: d)
@@ -371,16 +394,26 @@ final class Simulation {
             }
         }
         // Bottom edge of the screen
-        let g = upsert(key: Self.groundKey, kind: .ground, rect: CGRect(x: 0, y: -1, width: size.width, height: 1))
-        if updateGroundVisibility(g, dock: avoidLocal ?? dockLocal, margin: dockEstimated ? 30 : 4, windows: front) { changed = true }
-        if updateLimit(g, windows: Array(front.dropFirst(localOcc.count))) { changed = true }
-        order.append(g)
+        if allowAccumulation {
+            let ground = upsert(key: Self.groundKey, kind: .ground,
+                                rect: CGRect(x: 0, y: -1, width: size.width, height: 1))
+            if updateGroundVisibility(ground, dock: avoidLocal ?? dockLocal,
+                                      margin: dockEstimated ? 30 : 4, windows: front) { changed = true }
+            if updateLimit(ground, windows: Array(front.dropFirst(localOcc.count))) { changed = true }
+            order.append(ground)
+        }
 
         // Several windows vanishing at once (or anything vanishing around full screen) means a Space
         // switch, not closing: keep the snow. A single window that disappears was closed or minimized.
         let vanishedWindows = piles.filter { !seen.contains($0.key) && $0.value.parkedSince == nil && $0.value.kind == .window }.count
         let spaceSwitch = now < keepVanishedUntil || fullscreen || wasFull || vanishedWindows >= 2
         for (k, p) in piles where !seen.contains(k) {
+            if (p.kind == .dock && (dock == nil || dockEstimated || !cfg.onDock))
+                || (p.kind == .window && !cfg.onWindows) {
+                piles[k] = nil
+                changed = true
+                continue
+            }
             if let since = p.parkedSince {
                 // Gone for good after 4 hours on another Space.
                 if now - since > 4 * 3600 { piles[k] = nil }

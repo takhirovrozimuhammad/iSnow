@@ -14,6 +14,47 @@ enum ISnowBrand {
         }
     }
 
+    static func menuImage(size: CGFloat) -> NSImage {
+        let dimensions = NSSize(width: size, height: size)
+        let image = NSImage(size: dimensions, flipped: false) { rect in
+            NSColor.black.setFill()
+            menuCrystal(in: rect).fill()
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }
+
+    static func menuSVG() -> String {
+        let bounds = CGRect(x: 0, y: 0, width: 64, height: 64)
+        var commands: [String] = []
+        menuCrystal(in: bounds).cgPath.applyWithBlock { element in
+            let segment = element.pointee
+            func point(_ index: Int) -> String {
+                let value = segment.points[index]
+                return "\(value.x) \(64 - value.y)"
+            }
+            switch segment.type {
+            case .moveToPoint: commands.append("M " + point(0))
+            case .addLineToPoint: commands.append("L " + point(0))
+            case .addQuadCurveToPoint: commands.append("Q " + point(0) + " " + point(1))
+            case .addCurveToPoint: commands.append("C " + point(0) + " " + point(1) + " " + point(2))
+            case .closeSubpath: commands.append("Z")
+            @unknown default: break
+            }
+        }
+        return """
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+          <path fill="currentColor" d="\(commands.joined(separator: " "))"/>
+        </svg>
+        """
+    }
+
+    private static func menuCrystal(in rect: CGRect) -> NSBezierPath {
+        let bleed = rect.width * 0.12
+        return crystal(in: rect.insetBy(dx: -bleed, dy: -bleed))
+    }
+
     static func draw(in rect: CGRect) {
         NSGraphicsContext.saveGraphicsState()
         defer { NSGraphicsContext.restoreGraphicsState() }

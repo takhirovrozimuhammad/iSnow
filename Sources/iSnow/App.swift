@@ -12,7 +12,8 @@ struct ISnowApp: App {
         MenuBarExtra {
             MenuContent(settings: settings, state: state, delegate: delegate)
         } label: {
-            Image(nsImage: ISnowBrand.image(size: 18))
+            Image(nsImage: ISnowBrand.menuImage(size: 18))
+                .accessibilityLabel("iSnow")
                 .opacity(settings.paused || state.hidden ? 0.45 : 1)
         }
         .menuBarExtraStyle(.menu)
@@ -74,9 +75,11 @@ struct MenuContent: View {
         Button("Qor odamni o‘zim yasayman…") { delegate.prepareSnowWorkshop(); delegate.showSettings(tab: 2) }
         Toggle("Bayram rejimi", isOn: $settings.config.christmas)
         Toggle("Kursor qorni sochsin", isOn: $settings.config.mouse)
-        if !settings.axTrusted && (settings.config.onDock || settings.config.onIcons || settings.config.snowman) {
-            Text("Dock joyi taxminiy")
-            Button("Dock va ikonlar uchun ruxsat…") { Tracker.requestAccessibility() }
+        if let warning = settings.surfaceWarning {
+            Text(warning)
+            if !settings.axTrusted {
+                Button("Accessibility ruxsatini berish…") { Tracker.openAccessibilitySettings() }
+            }
         }
         Divider()
         if settings.config.christmas {
@@ -315,15 +318,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         let allFullscreen = !overlays.isEmpty && overlays.allSatisfy { $0.sim.isFullscreenPaused }
         let wasAnimating = overlays.contains { $0.sim.isAnimating }
-        probeAXIfDue(now: now, animating: wasAnimating, allFullscreen: allFullscreen)
         if fresh { tracker.refreshWindows() }
+        probeAXIfDue(now: now, animating: wasAnimating, allFullscreen: allFullscreen)
+        let verifiedDock = tracker.verifiedDockFrame
+        let dockKnown = verifiedDock != nil
+        if settings.dockPositionKnown != dockKnown { settings.dockPositionKnown = dockKnown }
+        if settings.windowPositionAvailable != tracker.windowGeometryAvailable {
+            settings.windowPositionAvailable = tracker.windowGeometryAvailable
+        }
         if tracker.revision != lastRevision {
             lastRevision = tracker.revision
             lastChange = now
         }
-        let cfg = effectiveConfig()
-        if tracker.dockFrame != lastDock {
-            lastDock = tracker.dockFrame
+        var cfg = effectiveConfig()
+        if !dockKnown { cfg.snowman = false }
+        if !tracker.windowGeometryAvailable { cfg.onWindows = false }
+        if verifiedDock != lastDock {
+            lastDock = verifiedDock
             assignSnowmanHost()
         }
         // Menu bar auto-hide, Dock size and the notch can change without a screen notification – but
@@ -346,14 +357,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             o.calmAtLowerRate = cfg.calmLowerRate
             if o.sim.sync(windows: tracker.windows,
                           occluders: tracker.overlayOccluders + (settingsWindow.flatMap { $0.isVisible ? [$0.frame] : nil } ?? []),
-                          dock: tracker.dockFrame,
+                          dock: verifiedDock,
                           icons: tracker.icons, widgets: tracker.widgets, dockEstimated: tracker.dockEstimated,
                           dockAvoid: tracker.dockAvoid,
                           // In a full-screen Space the menu bar windows stay listed (just auto-hidden), but the
                           // Dock's own window disappears – treat that as "no menu bar" for full-screen detection.
                           menuBars: tracker.dockWindowOnScreen ? tracker.menuBars : [],
                           activeWindow: tracker.activeWindow,
-                          now: now, cfg: cfg) || o.sim.isAnimating || NSEvent.modifierFlags.contains(.option) {
+                          now: now, cfg: cfg, allowAccumulation: settings.axTrusted) || o.sim.isAnimating || NSEvent.modifierFlags.contains(.option) {
                 o.wake()
             }
             o.refreshWorkshopPanels()
@@ -433,7 +444,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         for o in old { o.close() }
         overlays = next
-        lastDock = tracker.dockFrame
+        lastDock = tracker.verifiedDockFrame
         assignSnowmanHost()
         metricsDirty = true
         poll()
@@ -445,7 +456,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard !overlays.isEmpty else { return }
         func frame(_ o: Overlay) -> CGRect { CGRect(origin: o.sim.origin, size: o.sim.size) }
         var host: Int
-        if let d = tracker.dockFrame, let i = overlays.firstIndex(where: { frame($0).intersects(d) }) {
+        if let d = tracker.verifiedDockFrame, let i = overlays.firstIndex(where: { frame($0).intersects(d) }) {
             host = i
         } else if let i = overlays.firstIndex(where: { $0.sim.hostsSnowman }) {
             host = i
@@ -646,8 +657,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - Settings window
 
     /// Opens the settings (or brings them to the front) on the given tab.
+    func refreshSurfacePermission() {
+        settings.axTrusted = Tracker.accessibilityGranted()
+        nextAX = 0
+        poll()
+    }
+
     func showSettings(tab: Int = 0) {
         settings.refreshLoginStatus()       // the user may have changed it in System Settings
+        settings.axTrusted = AXIsProcessTrusted()
         settingsRelease?.cancel()           // reopened right after closing: keep the window
         settingsRelease = nil
         let window: NSWindow
@@ -737,8 +755,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 try? await Task.sleep(for: .seconds(1.5))
                 self.showAccessibilityLostAlert()
             }
-        } else if settings.config.onDock || settings.config.onIcons, !d.bool(forKey: "askedAccessibility") {
-            // Ask once for Accessibility (snow on the Dock and desktop icons).
+        } else if !d.bool(forKey: "askedAccessibility") {
+            // Ask once for Accessibility so the user can enable surface accumulation.
             d.set(true, forKey: "askedAccessibility")
             Tracker.requestAccessibility()
         }
@@ -751,7 +769,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         alert.messageText = String(localized: "iSnow lost its Accessibility permission")
         alert.informativeText = String(localized: """
             macOS stopped recognizing iSnow, which usually happens after an update. The switch in System Settings \
-            may still look on, but snow on the Dock and desktop icons no longer works.
+            may still look on, but snow will only fall in the air until permission is restored.
 
             To fix it, open Privacy & Security › Accessibility, select iSnow, remove it with the − button, \
             then add it again with + and switch it on.

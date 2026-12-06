@@ -28,6 +28,17 @@ final class Tracker {
     /// Whether the Dock's own window is in the on-screen list. It is missing in a full-screen Space
     /// (see BUGS H1), so this is a hint for full-screen detection. Only meaningful if the Dock does not auto-hide.
     private(set) var dockWindowOnScreen = false
+    private(set) var windowGeometryAvailable = false
+    private var dockWindowFrames: [CGRect] = []
+
+    var verifiedDockFrame: CGRect? {
+        guard dockWindowOnScreen, dockFromAX, Settings.shared.axTrusted, let dockFrame,
+              dockWindowFrames.contains(where: { frame in
+                  let shared = frame.intersection(dockFrame)
+                  return shared.width * shared.height >= 0.75 * dockFrame.width * dockFrame.height
+              }) else { return nil }
+        return dockFrame
+    }
 
     private var axBusy = false
     private var dockFromAX = false                // dockFrame came from Accessibility, not the estimate
@@ -106,6 +117,7 @@ final class Tracker {
             MainActor.assumeIsolated {
                 self?.estimateDirty = true
                 self?.primaryH = Self.primaryHeight
+                self?.applyEstimate()
             }
         })
     }
@@ -129,7 +141,10 @@ final class Tracker {
         estimateDirty = true
         guard let pid else { return }
         regularByPID[pid] = nil
-        if pid == dockPID { dockPID = nil }
+        if pid == dockPID {
+            dockPID = nil
+            applyEstimate()
+        }
         if pid == widgetHostPID { widgetHostPID = nil }
         if pid == frontPID { frontPID = nil }        // the next activation sets it again
     }
@@ -225,7 +240,16 @@ final class Tracker {
     /// Cheap window query (CGWindowList, no permission needed), called ~5× per second.
     /// Also finds desktop widgets and the active window.
     func refreshWindows() {
-        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) else { return }
+        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) else {
+            windowGeometryAvailable = false
+            dockWindowOnScreen = false
+            dockWindowFrames = []
+            if dockFromAX { applyEstimate() }
+            if !windows.isEmpty { windows = []; revision &+= 1 }
+            activeWindow = nil
+            return
+        }
+        windowGeometryAvailable = true
         let now = CFAbsoluteTimeGetCurrent()
         let recheck = now - recheckTime >= Self.recheckInterval
         if recheck {
@@ -241,7 +265,7 @@ final class Tracker {
         var wid: [TrackedWindow] = []
         var bars: [CGRect] = []
         var active: CGRect?
-        var dockSeen = false
+        var dockFrames: [CGRect] = []
         ws.reserveCapacity(count)
         for i in 0..<count {
             guard let item = CFArrayGetValueAtIndex(list, i) else { continue }
@@ -269,19 +293,21 @@ final class Tracker {
             } else if layer == Self.mainMenuLevel || layer == Self.statusLevel {
                 if b.height < 80 { bars.append(r) }       // the menu bar's backdrop and items
             } else if layer == Self.dockLevel {
-                if pid == dockPID { dockSeen = true }
+                if pid == dockPID, r.width > 20, r.height > 20 { dockFrames.append(r) }
             } else if layer < 1000, !isWindowServer(pid) {
                 occ.append(r)
             }
         }
         if ws != windows || occ != overlayOccluders || wid != widgets || bars != menuBars
-            || active != activeWindow || dockSeen != dockWindowOnScreen {
+            || active != activeWindow || dockFrames != dockWindowFrames {
             windows = ws
             overlayOccluders = occ
             widgets = wid
             menuBars = bars
             activeWindow = active
-            dockWindowOnScreen = dockSeen
+            dockWindowFrames = dockFrames
+            dockWindowOnScreen = !dockFrames.isEmpty
+            if dockFromAX && verifiedDockFrame == nil { applyEstimate() }
             revision &+= 1
         }
     }
@@ -296,13 +322,13 @@ final class Tracker {
         let trusted = checkTrust()
         refreshEstimateIfNeeded()
         let autohide = Self.estimate?.autohide ?? false
-        if autohide { applyEstimate() }               // clears the Dock
+        if autohide && !dockWindowOnScreen { applyEstimate() }
         guard trusted else {
             applyEstimate()
             setIcons([])
             return
         }
-        let probeDock = wantDock && !autohide
+        let probeDock = wantDock && dockWindowOnScreen
         guard probeDock || wantIcons, !axBusy else { return }
         axBusy = true
         let h = primaryH
@@ -315,6 +341,7 @@ final class Tracker {
                 MainActor.assumeIsolated {
                     self.axBusy = false
                     let before = self.revision
+                    guard self.primaryH == h, self.checkTrust() else { return }
                     if let dock { self.applyAXDock(dock) }
                     if case .found(let list)? = icons { self.setIcons(list) }
                     if self.revision != before { done() }
@@ -336,15 +363,15 @@ final class Tracker {
     }
 
     private func applyAXDock(_ r: AXProbe.Result<CGRect>) {
-        if Self.estimate?.autohide == true { applyEstimate(); return }
+        guard dockWindowOnScreen else { applyEstimate(); return }
         switch r {
-        case .found(let f):
-            setDock(f, avoid: f, estimated: false)
+        case .found(let frame) where NSScreen.screens.contains(where: { screen in
+            screen.frame.insetBy(dx: -2, dy: -2).contains(frame)
+        }):
+            setDock(frame, avoid: frame, estimated: false)
             dockFromAX = true
-        case .missing:
+        case .found, .missing, .timedOut:
             applyEstimate()
-        case .timedOut:
-            break                                   // keep the last known frame
         }
     }
 
@@ -406,7 +433,7 @@ final class Tracker {
                 MainActor.assumeIsolated {
                     Self.store(e)
                     self.estimating = false
-                    if !self.dockFromAX || e.autohide { self.applyEstimate() }
+                    if !self.dockFromAX || (e.autohide && !self.dockWindowOnScreen) { self.applyEstimate() }
                 }
             }
         }
@@ -442,6 +469,15 @@ final class Tracker {
     /// Minimized windows show up in the Dock (counted conservatively, see `DockEstimator`). May be cached.
     static func minimizedWindowCount() -> Int {
         currentEstimate().minimized
+    }
+
+    static func accessibilityGranted() -> Bool { AXIsProcessTrusted() }
+
+    static func openAccessibilitySettings() {
+        trustCheckDue = true
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+            NSWorkspace.shared.open(url)
+        }
     }
 
     static func requestAccessibility() {

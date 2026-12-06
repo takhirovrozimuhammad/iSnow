@@ -254,6 +254,21 @@ final class Settings {
         set { if axTrustedValue != newValue { axTrustedValue = newValue } }
     }
     private var axTrustedValue = false
+    var dockPositionKnown = false
+    var windowPositionAvailable = false
+
+    var surfaceWarning: String? {
+        if !axTrusted {
+            return "Accessibility ruxsati kerak. Qor yog‘ishi davom etadi, yuzalarda qor to‘planmaydi."
+        }
+        if config.onDock && !dockPositionKnown {
+            return "Dock’ning joyi tasdiqlanmadi. U aniq ko‘ringuncha ustiga qor to‘planmaydi."
+        }
+        if config.onWindows && !windowPositionAvailable {
+            return "Oynalarning joyi tasdiqlanmadi. Oynalarda qor to‘planishi vaqtincha o‘chiq."
+        }
+        return nil
+    }
 
     /// Whether iSnow is registered as a login item (also true while it waits for approval).
     private(set) var launchAtLogin = false
@@ -272,6 +287,8 @@ final class Settings {
         config = preview
         persists = false
         axTrustedValue = true
+        dockPositionKnown = true
+        windowPositionAvailable = true
     }
 
     func resetToDefaults() {
