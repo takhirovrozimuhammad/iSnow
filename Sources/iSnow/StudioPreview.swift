@@ -20,7 +20,7 @@ enum StudioPreview {
                                                tab: name == "no-permission" ? 1 : tab, activates: false))
             }
             let host = NSHostingView(rootView: content.environment(\.controlActiveState, .key))
-            host.frame = name == "about" ? CGRect(x: 0, y: 0, width: 414, height: 340)
+            host.frame = name == "about" ? CGRect(x: 0, y: 0, width: 414, height: 220)
                 : CGRect(x: 0, y: 0, width: 900, height: 760)
             host.appearance = NSAppearance(named: .darkAqua)
             let window = NSWindow(contentRect: host.frame, styleMask: [.titled, .closable], backing: .buffered, defer: false)

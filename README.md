@@ -34,4 +34,4 @@ GitHub Actions runs the workshop physics and fullscreen regression tests, builds
 
 ## Attribution and license
 
-This customized distribution is based on [iSnow by Filip Hajduch](https://github.com/filiphajduch420/iSnow), released under the MIT License. The original copyright and license remain in [LICENSE](LICENSE), and both LICENSE and [NOTICE.md](NOTICE.md) are included in the app bundle. Ridzhan DEV prepared this edition’s interface, branding, installer, and snow workshop. The app’s About panel links to the original project and provides the bundled MIT license. This is an independent edition.
+This customized distribution is based on [iSnow by Filip Hajduch](https://github.com/filiphajduch420/iSnow), released under the MIT License. The original copyright and license remain in [LICENSE](LICENSE), and both LICENSE and [NOTICE.md](NOTICE.md) are included in the app bundle. Ridzhan DEV prepared this edition’s interface, branding, installer, and snow workshop. This is an independent edition.

@@ -2,12 +2,7 @@ import SwiftUI
 
 struct AboutView: View {
     @Environment(\.dismiss) private var dismiss
-    @State private var showsLicense = false
-
-    private static let upstreamURL = URL(string: "https://github.com/filiphajduch420/iSnow")!
     private static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "2.0"
-    private static let license = Bundle.main.url(forResource: "LICENSE", withExtension: nil)
-        .flatMap { try? String(contentsOf: $0, encoding: .utf8) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
@@ -26,39 +21,10 @@ struct AboutView: View {
                 }
             }
 
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Ridzhan DEV")
-                    .font(.headline)
-                Text("Ushbu nashr uchun yangilangan interfeys, brend grafikasi va qor ustaxonasi tayyorlandi.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            Divider()
-
-            VStack(alignment: .leading, spacing: 10) {
-                Text("Asl loyiha")
-                    .font(.headline)
-                Link(destination: Self.upstreamURL) {
-                    Label("iSnow · Filip Hajduch", systemImage: "arrow.up.right")
-                }
+            Text("Ekraningizda qor yog‘ishi, qishki effektlar va qor ustaxonasi.")
                 .font(.callout)
-                if let license = Self.license {
-                    DisclosureGroup("MIT litsenziyasi", isExpanded: $showsLicense) {
-                        ScrollView {
-                            Text(verbatim: license)
-                                .font(.system(.caption, design: .monospaced))
-                                .foregroundStyle(.secondary)
-                                .textSelection(.enabled)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                        .frame(height: 150)
-                        .padding(.top, 8)
-                    }
-                    .font(.callout)
-                }
-            }
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
 
             HStack {
                 Spacer()
