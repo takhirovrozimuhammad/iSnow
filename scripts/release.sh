@@ -3,7 +3,7 @@
 # then updates the download section of README.md (version and checksum).
 #   ./scripts/release.sh 1.1   →  dist/iSnow-v1.1.dmg + dist/iSnow-v1.1.dmg.sha256
 # The app is signed ad hoc with the hardened runtime (no Developer ID), like other indie builds.
-# Works with full Xcode or with just the Xcode Command Line Tools (see build.sh).
+# Requires Python 3 with scripts/requirements-dmg.txt installed for packaging.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -32,10 +32,7 @@ codesign --force --options runtime --sign - "$APP"
 codesign --verify --verbose=2 "$APP"
 
 # Drag-to-install DMG
-ln -s /Applications "${STAGING}/Applications"
-mkdir -p dist
-rm -f "dist/${DMG}" "dist/${DMG}.sha256"
-hdiutil create -volname "$NAME" -srcfolder "$STAGING" -ov -format UDZO "dist/${DMG}" >/dev/null
+python3 scripts/package-dmg.py "$APP" "dist/${DMG}"
 
 # Checksum (run from dist/ so `shasum -c` works next to the download)
 (cd dist && shasum -a 256 "$DMG" > "${DMG}.sha256")
