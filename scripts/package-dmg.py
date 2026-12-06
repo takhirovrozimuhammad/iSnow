@@ -4,11 +4,30 @@ import argparse
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 WIDTH, HEIGHT = 680, 400
 ICON_LOCATIONS = {"iSnow.app": (198, 197), "Applications": (482, 197)}
+ICON_SIZE = 106
+LABEL_WIDTHS = {"iSnow.app": 76, "Applications": 120}
 BACKGROUND = Path(__file__).resolve().parent.parent / "Resources/Installer.jpg"
+
+
+def render_background(artwork, scale):
+    backdrop = artwork.resize((WIDTH * scale, HEIGHT * scale), Image.Resampling.LANCZOS)
+    draw = ImageDraw.Draw(backdrop, "RGBA")
+    for name, (x, y) in ICON_LOCATIONS.items():
+        # Finder centers the native filename below its icon, including the label gap.
+        label_y = y + ICON_SIZE // 2 + 17
+        half_width = LABEL_WIDTHS[name] // 2
+        bounds = (x - half_width, label_y - 12, x + half_width, label_y + 12)
+        shadow = (bounds[0], bounds[1] + 2, bounds[2], bounds[3] + 2)
+        draw.rounded_rectangle(tuple(value * scale for value in shadow), radius=12 * scale,
+                               fill=(0, 8, 25, 115))
+        draw.rounded_rectangle(tuple(value * scale for value in bounds), radius=12 * scale,
+                               fill=(207, 232, 250, 245), outline=(250, 255, 255, 185),
+                               width=scale)
+    return backdrop
 
 
 def main():
@@ -28,8 +47,8 @@ def main():
     with TemporaryDirectory() as temp:
         background = Path(temp) / "Installer.png"
         with Image.open(BACKGROUND) as artwork:
-            artwork.resize((WIDTH, HEIGHT), Image.Resampling.LANCZOS).save(background)
-            artwork.save(background.with_stem("Installer@2x"))
+            render_background(artwork, scale=1).save(background)
+            render_background(artwork, scale=2).save(background.with_stem("Installer@2x"))
         dmgbuild.build_dmg(
             filename=str(output),
             volume_name="iSnow",
@@ -41,7 +60,7 @@ def main():
                 "background": str(background),
                 "window_rect": ((180, 150), (WIDTH, HEIGHT)),
                 "icon_locations": ICON_LOCATIONS,
-                "icon_size": 106,
+                "icon_size": ICON_SIZE,
             },
         )
 

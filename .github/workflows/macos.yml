@@ -47,14 +47,21 @@ jobs:
           test -s "$mount/.background.tiff"
           codesign --verify --strict "$mount/iSnow.app"
           python - "$mount/.DS_Store" <<'PYTHON'
+          from pathlib import Path
           from sys import argv
           from ds_store import DSStore
+          from PIL import Image
 
           with DSStore.open(argv[1], "r") as store:
               assert store["."]["icvp"]["backgroundType"] == 2
               assert "{680, 400}" in store["."]["bwsp"]["WindowBounds"]
               assert store["iSnow.app"]["Iloc"] == (198, 197)
               assert store["Applications"]["Iloc"] == (482, 197)
+          with Image.open(Path(argv[1]).with_name(".background.tiff")) as backdrop:
+              assert backdrop.size == (680, 400)
+              for x in (198, 482):
+                  red, green, blue = backdrop.convert("RGB").getpixel((x, 267))
+                  assert red > 180 and green > 200 and blue > 220
           PYTHON
           ditto -c -k --sequesterRsrc --keepParent build/iSnow.app build/iSnow-Ridzhan-v2.0.zip
           cd build

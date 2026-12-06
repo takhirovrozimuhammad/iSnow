@@ -11,23 +11,38 @@ enum ISnowBrand {
     }
 
     static func draw(in rect: CGRect, template: Bool = false) {
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+
         let inset = rect.width * 0.065
         let tileFrame = rect.insetBy(dx: inset, dy: inset)
         if !template {
             let radius = rect.width * 0.22
             let tile = NSBezierPath(roundedRect: tileFrame, xRadius: radius, yRadius: radius)
             NSGradient(colors: [
-                NSColor(srgbRed: 0.01, green: 0.015, blue: 0.025, alpha: 1),
-                NSColor(srgbRed: 0.06, green: 0.11, blue: 0.19, alpha: 1),
-                NSColor(srgbRed: 0.26, green: 0.35, blue: 0.47, alpha: 1)
+                NSColor(srgbRed: 0.035, green: 0.07, blue: 0.17, alpha: 1),
+                NSColor(srgbRed: 0.075, green: 0.20, blue: 0.38, alpha: 1),
+                NSColor(srgbRed: 0.28, green: 0.57, blue: 0.76, alpha: 1)
             ])?.draw(in: tile, angle: -62)
+            let rimWidth = rect.width * 0.012
+            let rimFrame = tileFrame.insetBy(dx: rimWidth / 2, dy: rimWidth / 2)
+            let rim = NSBezierPath(roundedRect: rimFrame, xRadius: radius - rimWidth / 2,
+                                   yRadius: radius - rimWidth / 2)
+            NSColor(srgbRed: 0.66, green: 0.85, blue: 1, alpha: 0.42).setStroke()
+            rim.lineWidth = rimWidth
+            rim.stroke()
         }
 
         let templateBleed = rect.width * 0.12
         let crystalFrame = template ? rect.insetBy(dx: -templateBleed, dy: -templateBleed) : tileFrame
-        let ink = template ? NSColor.black : NSColor(srgbRed: 0.91, green: 0.95, blue: 0.98, alpha: 1)
-        ink.setFill()
-        crystal(in: crystalFrame).fill()
+        let mark = crystal(in: crystalFrame)
+        if template {
+            NSColor.black.setFill()
+            mark.fill()
+        } else {
+            let iceBlue = NSColor(srgbRed: 0.72, green: 0.90, blue: 1, alpha: 1)
+            NSGradient(starting: .white, ending: iceBlue)?.draw(in: mark, angle: -72)
+        }
     }
 
     private static func crystal(in frame: CGRect) -> NSBezierPath {
