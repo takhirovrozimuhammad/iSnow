@@ -20,11 +20,11 @@ def render_background(artwork, scale):
         # Finder centers the native filename below its icon, including the label gap.
         label_y = y + ICON_SIZE // 2 + 17
         half_width = LABEL_WIDTHS[name] // 2
-        bounds = (x - half_width, label_y - 12, x + half_width, label_y + 12)
-        shadow = (bounds[0], bounds[1] + 2, bounds[2], bounds[3] + 2)
-        draw.rounded_rectangle(tuple(value * scale for value in shadow), radius=12 * scale,
+        bounds = (x - half_width, label_y - 11, x + half_width, label_y + 8)
+        shadow = (bounds[0], bounds[1] + 1, bounds[2], bounds[3] + 1)
+        draw.rounded_rectangle(tuple(value * scale for value in shadow), radius=9 * scale,
                                fill=(0, 8, 25, 115))
-        draw.rounded_rectangle(tuple(value * scale for value in bounds), radius=12 * scale,
+        draw.rounded_rectangle(tuple(value * scale for value in bounds), radius=9 * scale,
                                fill=(207, 232, 250, 245), outline=(250, 255, 255, 185),
                                width=scale)
     return backdrop
