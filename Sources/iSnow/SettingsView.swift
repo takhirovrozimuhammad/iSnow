@@ -42,6 +42,7 @@ struct SettingsView: View {
     @Bindable var settings: Settings
     let delegate: AppDelegate
     @State private var tab: Int
+    @State private var showsAbout = false
     private let activates: Bool
     private let titles = ["Qor yog‘ishi", "Qor qatlamlari", "Qor ustaxonasi", "Bayram kayfiyati", "Ish va quvvat"]
     private let icons = ["cloud.snow", "mountain.2", "hand.draw", "sparkles", "moon.stars"]
@@ -91,6 +92,7 @@ struct SettingsView: View {
         }
         .tint(WinterStyle.accent)
         .preferredColorScheme(.dark)
+        .sheet(isPresented: $showsAbout) { AboutView() }
         .onAppear {
             settings.refreshLoginStatus()
             guard activates else { return }
@@ -119,8 +121,8 @@ struct SettingsView: View {
                 navigationItem(index)
             }
             Spacer(minLength: 12)
-            Button { delegate.showLicenses() } label: {
-                Label("Litsenziyalar", systemImage: "doc.text")
+            Button { showsAbout = true } label: {
+                Label("Ilova haqida", systemImage: "info.circle")
             }
                 .buttonStyle(.plain)
                 .font(.callout)

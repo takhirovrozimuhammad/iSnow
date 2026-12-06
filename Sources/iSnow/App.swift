@@ -650,10 +650,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         for o in overlays { o.sim.workshop.clear(); o.refreshWorkshopPanels(); o.wake() }
     }
 
-    func showLicenses() {
-        if let url = Bundle.main.url(forResource: "NOTICE", withExtension: "md") { NSWorkspace.shared.open(url) }
-    }
-
     // MARK: - Settings window
 
     /// Opens the settings (or brings them to the front) on the given tab.

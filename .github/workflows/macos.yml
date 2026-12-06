@@ -31,7 +31,7 @@ jobs:
           done
           if kill -0 "$PREVIEW_PID" 2>/dev/null; then kill "$PREVIEW_PID"; exit 1; fi
           wait "$PREVIEW_PID"
-          for page in snowfall drifts workshop christmas work-energy no-permission; do
+          for page in snowfall drifts workshop christmas work-energy no-permission about; do
             test -s "build/previews/iSnow-$page.png"
           done
       - uses: actions/setup-python@v5

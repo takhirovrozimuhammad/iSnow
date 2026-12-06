@@ -1,7 +1,7 @@
-# iSnow · Ridzhan edition
+# iSnow · Ridzhan DEV
 
-This distribution adds a new interface, original brand artwork and a hands-on snow workshop.
-It is based on iSnow by Filip Hajduch, https://github.com/filiphajduch420/iSnow.
+**Ridzhan DEV** tayyorlagan nashr. Ushbu nashrga yangilangan interfeys, brend grafikasi, o‘rnatish oynasi va qor ustaxonasi qo‘shilgan.
 
-The original copyright notice and MIT license are retained in LICENSE, including inside the app bundle.
-The upstream project does not endorse this customized distribution.
+Asl loyiha — [iSnow](https://github.com/filiphajduch420/iSnow), muallifi Filip Hajduch. Asl mualliflik bayonoti va MIT litsenziyasining to‘liq matni [LICENSE](LICENSE) faylida saqlangan. Ilova ichida uni **Ilova haqida → MIT litsenziyasi** orqali o‘qish mumkin.
+
+Ridzhan DEV nashri mustaqil tayyorlangan. Asl loyiha muallifi ushbu nashrni rasman tasdiqlamagan.
