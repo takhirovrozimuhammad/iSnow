@@ -50,10 +50,11 @@ jobs:
           from sys import argv
           from ds_store import DSStore
 
-          with DSStore.open(argv[1]) as store:
+          with DSStore.open(argv[1], "r") as store:
               assert store["."]["icvp"]["backgroundType"] == 2
-              assert store["iSnow.app"]["Iloc"] == (202, 225)
-              assert store["Applications"]["Iloc"] == (478, 225)
+              assert "{680, 400}" in store["."]["bwsp"]["WindowBounds"]
+              assert store["iSnow.app"]["Iloc"] == (198, 197)
+              assert store["Applications"]["Iloc"] == (482, 197)
           PYTHON
           ditto -c -k --sequesterRsrc --keepParent build/iSnow.app build/iSnow-Ridzhan-v2.0.zip
           cd build
